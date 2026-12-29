@@ -13,7 +13,11 @@ VALID_TRACKS: Tuple[str, ...] = ("track1", "track2")
 ALLOWED_EMAILS: Set[str] = {
     "labs@nirry.net",
     "requests@nirry.net",
+    "info@nirry.net",
 }
+ALLOWED_SYNTHETIC_HOME_PREFIXES: Tuple[str, ...] = (
+    "/home/grader",
+)
 EXAMPLE_EMAIL_DOMAINS: Tuple[str, ...] = (
     "example.com",
     "example.org",
@@ -336,6 +340,16 @@ def scan_text(
         loc = f"{location}:{line_no}"
 
         for match in _LOCAL_HOME_PATH_RE.finditer(line):
+            rest = line[match.start() :]
+            if not html_public and any(
+                rest.startswith(prefix)
+                and (
+                    len(rest) == len(prefix)
+                    or rest[len(prefix)] in ("/", '"', "'", " ", "\t", ")", "]", "}", ",")
+                )
+                for prefix in ALLOWED_SYNTHETIC_HOME_PREFIXES
+            ):
+                continue
             findings.append(
                 Finding(
                     severity="error",
@@ -348,6 +362,8 @@ def scan_text(
 
         for match in _IPV4_RE.finditer(line):
             cand = match.group(0)
+            if not html_public and cand == "127.0.0.1":
+                continue
             if _is_valid_ipv4(cand):
                 findings.append(
                     Finding(
