@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
+import ipaddress
 import os
 from pathlib import Path
 import re
@@ -259,6 +260,16 @@ def is_forbidden_filename(name: str) -> Optional[str]:
     return None
 
 
+_ALLOWED_RFC1918_AND_TESTNET_NETWORKS = (
+    ipaddress.IPv4Network((0x0A000000, 8)),
+    ipaddress.IPv4Network((0xAC100000, 12)),
+    ipaddress.IPv4Network((0xC0A80000, 16)),
+    ipaddress.IPv4Network((0xC0000200, 24)),
+    ipaddress.IPv4Network((0xC6336400, 24)),
+    ipaddress.IPv4Network((0xCB007100, 24)),
+)
+
+
 def _is_valid_ipv4(candidate: str) -> bool:
     parts = candidate.split(".")
     if len(parts) != 4:
@@ -269,6 +280,14 @@ def _is_valid_ipv4(candidate: str) -> bool:
         if int(part) > 255:
             return False
     return True
+
+
+def _is_rfc1918_or_testnet_ipv4(candidate: str) -> bool:
+    try:
+        addr = ipaddress.IPv4Address(candidate)
+    except ValueError:
+        return False
+    return any(addr in net for net in _ALLOWED_RFC1918_AND_TESTNET_NETWORKS)
 
 
 def _is_allowed_email(email: str, *, allow_example_emails: bool) -> bool:
@@ -322,6 +341,7 @@ def scan_text(
     track: str = "track1",
     html_public: bool = False,
     allow_example_emails: bool = False,
+    allow_rfc1918: bool = False,
     deny_list: Sequence[str] = (),
     allow_source_names: Optional[Set[str]] = None,
 ) -> List[Finding]:
@@ -365,6 +385,12 @@ def scan_text(
             if not html_public and cand == "127.0.0.1":
                 continue
             if _is_valid_ipv4(cand):
+                if (
+                    allow_rfc1918
+                    and not html_public
+                    and _is_rfc1918_or_testnet_ipv4(cand)
+                ):
+                    continue
                 findings.append(
                     Finding(
                         severity="error",
@@ -558,6 +584,7 @@ def scan_file(
     track: str = "track1",
     html_public: bool = False,
     allow_example_emails: bool = False,
+    allow_rfc1918: bool = False,
     deny_list: Sequence[str] = (),
 ) -> List[Finding]:
     """Scan a single file for forbidden name, binary metadata, and text OPSEC rules."""
@@ -631,6 +658,7 @@ def scan_file(
             track=track,
             html_public=html_public,
             allow_example_emails=allow_example_emails,
+            allow_rfc1918=allow_rfc1918,
             deny_list=deny_list,
         )
     )
@@ -662,6 +690,7 @@ def scan_paths(
     track: str = "track1",
     html_public: bool = False,
     allow_example_emails: bool = False,
+    allow_rfc1918: bool = False,
     deny_list_path: Optional[Path] = None,
 ) -> ScanResult:
     """Scan one or more files or directories and return a ``ScanResult``."""
@@ -677,6 +706,7 @@ def scan_paths(
                 track=norm_track,
                 html_public=html_public,
                 allow_example_emails=allow_example_emails,
+                allow_rfc1918=allow_rfc1918,
                 deny_list=deny,
             )
         )

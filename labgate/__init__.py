@@ -1,6 +1,6 @@
 """labgate: zero-dependency OPSEC, metadata, track air-gap, and Git gatekeeper."""
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 from .git_checks import (
     EXPECTED_EMAIL,

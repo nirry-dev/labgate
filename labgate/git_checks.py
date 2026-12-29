@@ -178,6 +178,7 @@ def check_repo(
     track: str = "track1",
     html_public: bool = False,
     allow_example_emails: bool = False,
+    allow_rfc1918: bool = False,
     deny_list_path: Optional[Path] = None,
     check_git: bool = True,
     check_working_identity: bool = True,
@@ -197,6 +198,7 @@ def check_repo(
             track=norm_track,
             html_public=html_public,
             allow_example_emails=allow_example_emails,
+            allow_rfc1918=allow_rfc1918,
             deny_list_path=deny_list_path,
         )
 
@@ -218,6 +220,7 @@ def check_repo(
                 track=norm_track,
                 html_public=html_public,
                 allow_example_emails=allow_example_emails,
+                allow_rfc1918=allow_rfc1918,
                 deny_list=deny,
             )
         )
