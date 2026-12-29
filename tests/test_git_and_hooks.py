@@ -74,6 +74,50 @@ class GitChecksAndHooksTests(unittest.TestCase):
             res = check_repo(repo, track="track1")
             self.assertFalse(res.ok)
 
+    def test_github_pr_merge_identity_allowed_but_other_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _init_repo(repo)
+            (repo / "README.md").write_text("# Demo\n\nContact labs@nirry.net\n", encoding="utf-8")
+            _git(repo, "add", "README.md")
+            _git(repo, "commit", "-m", "init")
+
+            # Simulate GitHub web PR merge commit.
+            gh_noreply = _join("noreply", "@", "github.com")
+            _git(
+                repo,
+                "commit",
+                "--allow-empty",
+                "-m",
+                "Merge pull request #1",
+                env={
+                    "GIT_AUTHOR_NAME": "nirry-dev",
+                    "GIT_AUTHOR_EMAIL": "labs@nirry.net",
+                    "GIT_COMMITTER_NAME": "GitHub",
+                    "GIT_COMMITTER_EMAIL": gh_noreply,
+                },
+            )
+            self.assertEqual(check_git_log(repo), [])
+
+            # Non-Nirry author must still be rejected.
+            bad_email = _join("someone", "@", "other-org.test")
+            _git(
+                repo,
+                "commit",
+                "--allow-empty",
+                "-m",
+                "bad author",
+                env={
+                    "GIT_AUTHOR_NAME": "Other",
+                    "GIT_AUTHOR_EMAIL": bad_email,
+                    "GIT_COMMITTER_NAME": "GitHub",
+                    "GIT_COMMITTER_EMAIL": gh_noreply,
+                },
+            )
+            findings = check_git_log(repo)
+            self.assertEqual(len(findings), 1)
+            self.assertEqual(findings[0].category, "git_commit_identity")
+
     def test_empty_repo_no_commits_handled(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)

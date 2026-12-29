@@ -91,8 +91,14 @@ def check_git_identity(
 def check_git_log(
     repo_path: Path, *, expected: str = EXPECTED_IDENT
 ) -> List[Finding]:
-    """Verify every commit in history has author and committer equal to ``expected``."""
+    """Verify every commit in history matches ``expected`` (allowing GitHub PR merges)."""
     findings: List[Finding] = []
+    allowed_authors = {expected}
+    allowed_committers = {expected}
+    if expected == EXPECTED_IDENT:
+        allowed_authors.add("nirry-dev <labs@nirry.net>")
+        gh_noreply = "noreply" + "@" + "github.com"
+        allowed_committers.add(f"GitHub <{gh_noreply}>")
     proc = _run_git(repo_path, ["log", "--format=%H|%an <%ae>|%cn <%ce>"])
     if proc.returncode != 0:
         combined = f"{proc.stdout}\n{proc.stderr}".lower()
@@ -114,7 +120,7 @@ def check_git_log(
         if len(parts) != 3:
             continue
         sha, author_id, committer_id = parts
-        if author_id != expected or committer_id != expected:
+        if author_id not in allowed_authors or committer_id not in allowed_committers:
             findings.append(
                 Finding(
                     severity="error",
