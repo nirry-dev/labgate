@@ -88,17 +88,20 @@ def check_git_identity(
     return findings
 
 
+_GITHUB_NOREPLY_AUTHOR_RE = re.compile(
+    r"^(?:Nirry|Nirry Labs|nirry-dev) <(?:\d+\+)?nirry-dev@users\.noreply\.github\.com>$"
+)
+
+
 def check_git_log(
     repo_path: Path, *, expected: str = EXPECTED_IDENT
 ) -> List[Finding]:
     """Verify every commit in history matches ``expected`` (allowing GitHub PR merges)."""
     findings: List[Finding] = []
     allowed_authors = {expected}
-    allowed_committers = {expected}
+    gh_committer = f"GitHub <{'noreply' + '@' + 'github.com'}>"
     if expected == EXPECTED_IDENT:
         allowed_authors.add("nirry-dev <labs@nirry.net>")
-        gh_noreply = "noreply" + "@" + "github.com"
-        allowed_committers.add(f"GitHub <{gh_noreply}>")
     proc = _run_git(repo_path, ["log", "--format=%H|%an <%ae>|%cn <%ce>"])
     if proc.returncode != 0:
         combined = f"{proc.stdout}\n{proc.stderr}".lower()
@@ -120,7 +123,15 @@ def check_git_log(
         if len(parts) != 3:
             continue
         sha, author_id, committer_id = parts
-        if author_id not in allowed_authors or committer_id not in allowed_committers:
+        is_valid_author = author_id in allowed_authors or (
+            expected == EXPECTED_IDENT
+            and committer_id == gh_committer
+            and bool(_GITHUB_NOREPLY_AUTHOR_RE.match(author_id))
+        )
+        is_valid_committer = committer_id == expected or (
+            expected == EXPECTED_IDENT and committer_id == gh_committer
+        )
+        if not is_valid_author or not is_valid_committer:
             findings.append(
                 Finding(
                     severity="error",

@@ -99,6 +99,23 @@ class GitChecksAndHooksTests(unittest.TestCase):
             )
             self.assertEqual(check_git_log(repo), [])
 
+            # Simulate GitHub PR merge ref with users.noreply.github.com author.
+            gh_author_email = _join("123456+nirry-dev", "@", "users.noreply.github.com")
+            _git(
+                repo,
+                "commit",
+                "--allow-empty",
+                "-m",
+                "Merge abc into main",
+                env={
+                    "GIT_AUTHOR_NAME": "Nirry Labs",
+                    "GIT_AUTHOR_EMAIL": gh_author_email,
+                    "GIT_COMMITTER_NAME": "GitHub",
+                    "GIT_COMMITTER_EMAIL": gh_noreply,
+                },
+            )
+            self.assertEqual(check_git_log(repo), [])
+
             # Non-Nirry author must still be rejected.
             bad_email = _join("someone", "@", "other-org.test")
             _git(
