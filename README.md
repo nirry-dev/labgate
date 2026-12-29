@@ -9,7 +9,13 @@ network calls.
 
 ## Installation
 
-Install from a local checkout or release wheel:
+Install from PyPI (imports as `labgate` and provides the `labgate` CLI):
+
+```sh
+pip install nirrylabs-labgate
+```
+
+Or install from a local checkout or release wheel:
 
 ```sh
 pip install .

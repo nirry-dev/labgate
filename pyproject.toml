@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "labgate"
+name = "nirrylabs-labgate"
 version = "0.1.0"
 description = "Unified zero-dependency OPSEC, binary metadata, Track-1/Track-2 air-gap, and Git authorship gatekeeper CLI and pre-push hook."
 readme = "README.md"
