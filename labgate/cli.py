@@ -75,6 +75,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Allow standard example.com/org/net synthetic test email addresses.",
     )
     p_files.add_argument(
+        "--allow-rfc1918",
+        action="store_true",
+        help="Allow RFC 1918 private and RFC 5737 TEST-NET IPv4 addresses (ignored in --html-public mode).",
+    )
+    p_files.add_argument(
         "--deny-list",
         default=None,
         help="Optional path to an external private deny-list file.",
@@ -103,6 +108,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "--allow-example-emails",
         action="store_true",
         help="Allow standard example.com/org/net synthetic test email addresses.",
+    )
+    p_repo.add_argument(
+        "--allow-rfc1918",
+        action="store_true",
+        help="Allow RFC 1918 private and RFC 5737 TEST-NET IPv4 addresses (ignored in --html-public mode).",
     )
     p_repo.add_argument(
         "--deny-list",
@@ -161,6 +171,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 track=args.track,
                 html_public=args.html_public,
                 allow_example_emails=args.allow_example_emails,
+                allow_rfc1918=args.allow_rfc1918,
                 deny_list_path=deny_path,
             )
             return _emit_result(result, as_json=args.json)
@@ -172,6 +183,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 track=args.track,
                 html_public=args.html_public,
                 allow_example_emails=args.allow_example_emails,
+                allow_rfc1918=args.allow_rfc1918,
                 deny_list_path=deny_path,
                 check_git=not args.no_git_check,
                 check_working_identity=not args.ci,

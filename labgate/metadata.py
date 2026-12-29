@@ -9,6 +9,7 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 import zlib
 
 from .scanner import (
+    ALLOWED_EMAILS,
     Finding,
     contains_local_path,
 )
@@ -36,7 +37,6 @@ _XMP_TAG_RE = re.compile(
 _XML_TAG_STRIP_RE = re.compile(r"<[^>]+>")
 
 _EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
-_ALLOWED_EMAILS: Set[str] = {"labs@nirry.net", "requests@nirry.net"}
 
 _PNG_IDENTITY_KEYWORDS: Set[str] = {"author", "artist", "creator"}
 _PNG_PATH_KEYWORDS: Set[str] = {
@@ -171,7 +171,7 @@ def _check_metadata_value(
         )
 
     for match in _EMAIL_RE.finditer(cleaned):
-        if match.group(0).lower() not in _ALLOWED_EMAILS:
+        if match.group(0).lower() not in ALLOWED_EMAILS:
             findings.append(
                 Finding(
                     severity="error",

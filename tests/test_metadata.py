@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+import re
 import struct
 import unittest
 import zlib
 
+from labgate import __version__
 from labgate.metadata import (
     scan_jpeg_metadata,
     scan_pdf_metadata,
@@ -166,6 +169,25 @@ class JpegMetadataTests(unittest.TestCase):
         jpg = _build_jpeg([(0xFE, leak)])
         findings = scan_jpeg_metadata(jpg, "com.jpg")
         self.assertIn("jpeg_metadata_path", {f.category for f in findings})
+
+
+class MetadataConsistencyTests(unittest.TestCase):
+    def test_info_nirry_email_allowed_in_metadata(self) -> None:
+        pdf = b"%PDF-1.7\n<< /Author (Nirry) /Title (Contact info@nirry.net) >>\n"
+        self.assertEqual(scan_pdf_metadata(pdf, "clean.pdf"), [])
+
+    def test_version_parity_across_pyproject_init_and_citation(self) -> None:
+        repo_root = Path(__file__).resolve().parent.parent
+        pyproject_text = (repo_root / "pyproject.toml").read_text(encoding="utf-8")
+        citation_text = (repo_root / "CITATION.cff").read_text(encoding="utf-8")
+
+        pyproject_match = re.search(r'(?m)^version\s*=\s*"([^"]+)"', pyproject_text)
+        citation_match = re.search(r'(?m)^version:\s*["\']?([^"\'\r\n]+)["\']?', citation_text)
+        self.assertIsNotNone(pyproject_match)
+        self.assertIsNotNone(citation_match)
+        assert pyproject_match is not None and citation_match is not None
+        self.assertEqual(pyproject_match.group(1), __version__)
+        self.assertEqual(citation_match.group(1).strip(), __version__)
 
 
 if __name__ == "__main__":

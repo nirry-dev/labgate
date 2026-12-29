@@ -4,6 +4,20 @@ All notable changes to labgate are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to
 follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] — 2026-12-29
+
+### Fixed
+- `labgate.hooks.render_pre_push_hook`: retry with empty `PYTHONPATH` and set
+  clean sibling/repo fallback `PYTHONPATH` without appending a polluted caller
+  value (fixes Windows/MSYS `pre-push` failures when a Windows backslash
+  `PYTHONPATH` is set in the caller shell).
+
+### Added
+- `--allow-rfc1918` / `allow_rfc1918=False` option on `check-files`,
+  `check-repo`, `scan_paths`, `scan_file`, and `scan_text` to permit RFC 1918
+  private and RFC 5737 TEST-NET IPv4 documentation addresses in network-tool
+  repositories (remains strict/blocked in default and `--html-public` modes).
+
 ## [0.1.0] — 2026-12-29
 
 First release.

@@ -54,6 +54,42 @@ class ScannerOpsecTests(unittest.TestCase):
         not_ip = _join("999", ".", "300", ".", "1", ".", "2")
         self.assertEqual(scan_text(f"id={not_ip}", "cfg.txt"), [])
 
+    def test_allow_rfc1918_and_testnet_flag(self) -> None:
+        rfc1918_a = _join("10", ".", "0", ".", "0", ".", "5")
+        rfc1918_b = _join("172", ".", "16", ".", "4", ".", "1")
+        rfc1918_c = _join("192", ".", "168", ".", "1", ".", "10")
+        testnet = _join("198", ".", "51", ".", "100", ".", "7")
+        public_ip = _join("8", ".", "8", ".", "8", ".", "8")
+
+        for addr in (rfc1918_a, rfc1918_b, rfc1918_c, testnet):
+            with self.subTest(addr=addr):
+                # Default strict mode rejects private/test-net IPs.
+                self.assertEqual(
+                    [f.category for f in scan_text(f"host={addr}", "doc.md")],
+                    ["ip_address"],
+                )
+                # Opt-in flag permits them outside html_public mode.
+                self.assertEqual(
+                    scan_text(f"host={addr}", "doc.md", allow_rfc1918=True),
+                    [],
+                )
+                # Strict public HTML mode still rejects them.
+                self.assertEqual(
+                    [
+                        f.category
+                        for f in scan_text(
+                            f"<p>{addr}</p>", "p.html", html_public=True, allow_rfc1918=True
+                        )
+                    ],
+                    ["ip_address"],
+                )
+
+        # Public IPs remain blocked even with allow_rfc1918=True.
+        self.assertEqual(
+            [f.category for f in scan_text(f"dns={public_ip}", "doc.md", allow_rfc1918=True)],
+            ["ip_address"],
+        )
+
     def test_mdns_local_hostname_and_code_skip(self) -> None:
         host = _join("buildbox", ".", "local")
         findings = scan_text(f"ssh {host}", "notes.md")
@@ -125,10 +161,14 @@ class ScannerOpsecTests(unittest.TestCase):
             "server.key",
             "runner.token",
             "clients.json",
+            "CLIENTS.JSON",
             ".env",
+            ".ENV",
             ".env.local",
             ".DS_Store",
+            ".ds_store",
             "Thumbs.db",
+            "THUMBS.DB",
             "._artifact",
         ):
             with self.subTest(name=bad):
@@ -147,6 +187,16 @@ class ScannerOpsecTests(unittest.TestCase):
             self.assertEqual(len(findings), 1)
             self.assertEqual(findings[0].category, "forbidden_filename")
             self.assertNotIn(secret, findings[0].detail)
+
+    def test_windows_unc_and_extended_symlink_targets_flagged(self) -> None:
+        for target in (r"\\server\share\file.txt", r"\\?\C:\secret\file.txt", "//server/share/file.txt"):
+            with self.subTest(target=target):
+                with (
+                    mock.patch("labgate.scanner.os.path.islink", return_value=True),
+                    mock.patch("labgate.scanner.os.readlink", return_value=target),
+                ):
+                    findings = scan_file(Path("link.txt"))
+                self.assertEqual([f.category for f in findings], ["absolute_symlink"])
 
     def test_deny_list_masks_matched_entry(self) -> None:
         needle = _join("super", "secret", "handle", "99")

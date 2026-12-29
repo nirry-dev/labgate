@@ -166,6 +166,55 @@ class GitChecksAndHooksTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 install_pre_push_hook(Path(tmp), track="track1")
 
+    def test_pre_push_hook_survives_polluted_pythonpath(self) -> None:
+        import shutil
+        import sys
+
+        sh_bin = shutil.which("sh")
+        if not sh_bin:
+            git_bin = shutil.which("git")
+            if git_bin:
+                candidate = Path(git_bin).resolve().parent.parent / "bin" / "sh.exe"
+                if candidate.is_file():
+                    sh_bin = str(candidate)
+        if not sh_bin:
+            self.skipTest("POSIX sh not available")
+
+        labgate_root = Path(__file__).resolve().parent.parent
+        with tempfile.TemporaryDirectory() as tmp:
+            parent = Path(tmp)
+            # Mirror sibling ../labgate layout so fallback resolution is exercised.
+            sibling = parent / "labgate"
+            shutil.copytree(
+                labgate_root / "labgate",
+                sibling / "labgate",
+                ignore=shutil.ignore_patterns("__pycache__"),
+            )
+            repo = parent / "demo-repo"
+            repo.mkdir()
+            _init_repo(repo)
+            (repo / "README.md").write_text("# Demo\n\nContact labs@nirry.net\n", encoding="utf-8")
+            _git(repo, "add", "README.md")
+            _git(repo, "commit", "-m", "clean init")
+            hook_path = install_pre_push_hook(repo, track="track1")
+
+            env = os.environ.copy()
+            env["PYTHONPATH"] = r"C:\nonexistent_dir;D:\broken_path"
+            env["LABGATE_PYTHON"] = sys.executable.replace("\\", "/")
+            proc = subprocess.run(
+                [sh_bin, str(hook_path)],
+                cwd=str(repo),
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(
+                proc.returncode,
+                0,
+                msg=f"hook failed with polluted PYTHONPATH\nstdout={proc.stdout}\nstderr={proc.stderr}",
+            )
+
     def test_repo_does_not_scan_git_internal_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
