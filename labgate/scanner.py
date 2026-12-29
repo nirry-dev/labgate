@@ -345,7 +345,7 @@ def scan_text(
                 rest.startswith(prefix)
                 and (
                     len(rest) == len(prefix)
-                    or rest[len(prefix)] in ("/", '"', "'", " ", "\t", ")", "]", "}", ",")
+                    or rest[len(prefix)] in ("/", ":", "\\", "\n", "\r", '"', "'", " ", "\t", ")", "]", "}", ",")
                 )
                 for prefix in ALLOWED_SYNTHETIC_HOME_PREFIXES
             ):
