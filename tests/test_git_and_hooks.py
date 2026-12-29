@@ -92,6 +92,8 @@ class GitChecksAndHooksTests(unittest.TestCase):
             self.assertTrue(content.startswith("#!/bin/sh\n"))
             self.assertNotIn("\r\n", hook_path.read_bytes().decode("utf-8"))
             self.assertIn("--track track2 --html-public", content)
+            self.assertIn("import sys", content)
+            self.assertIn("import labgate.__main__", content)
             mode = os.stat(hook_path).st_mode
             if os.name == "posix":
                 self.assertTrue(mode & stat.S_IXUSR)
@@ -155,6 +157,33 @@ class CliTests(unittest.TestCase):
 
         code, _, _ = self._run_cli(["unknown-subcommand"])
         self.assertEqual(code, 2)
+
+    def test_ci_mode_ignores_working_identity_but_enforces_log(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _init_repo(repo)
+            (repo / "README.md").write_text("# Demo\n\nContact labs@nirry.net\n", encoding="utf-8")
+            _git(repo, "add", "README.md")
+            _git(repo, "commit", "-m", "valid commit")
+
+            bad_email = _join("ci", "@", "runner.test")
+            _git(repo, "config", "user.name", "CI Runner")
+            _git(repo, "config", "user.email", bad_email)
+
+            code_ci, out_ci, _ = self._run_cli(["check-repo", str(repo), "--ci"])
+            self.assertEqual(code_ci, 0, msg=out_ci)
+
+            code_strict, _, _ = self._run_cli(["check-repo", str(repo)])
+            self.assertEqual(code_strict, 1)
+
+            _git(repo, "config", "user.name", "Wrong Person")
+            (repo / "extra.txt").write_text("more clean text\n", encoding="utf-8")
+            _git(repo, "add", "extra.txt")
+            _git(repo, "commit", "-m", "bad commit")
+
+            code_bad, out_bad, _ = self._run_cli(["check-repo", str(repo), "--ci"])
+            self.assertEqual(code_bad, 1, msg=out_bad)
+            self.assertIn("git_commit_identity", out_bad)
 
     def test_self_repo_passes_track1(self) -> None:
         repo_root = Path(__file__).resolve().parent.parent

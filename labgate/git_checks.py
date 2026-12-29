@@ -163,6 +163,7 @@ def check_repo(
     allow_example_emails: bool = False,
     deny_list_path: Optional[Path] = None,
     check_git: bool = True,
+    check_working_identity: bool = True,
     expected_identity: str = EXPECTED_IDENT,
 ) -> ScanResult:
     """Run git authorship, metadata, OPSEC, deny-list, and track checks on a repo."""
@@ -186,7 +187,8 @@ def check_repo(
     result = ScanResult(track=norm_track, git_checked=check_git)
 
     if check_git:
-        result.findings.extend(check_git_identity(target, expected=expected_identity))
+        if check_working_identity:
+            result.findings.extend(check_git_identity(target, expected=expected_identity))
         result.findings.extend(check_git_log(target, expected=expected_identity))
 
     for fpath in get_tracked_files(target):

@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.python-version == '3.9' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -24,7 +24,7 @@ jobs:
       - name: Run tests
         run: python -m unittest discover -s tests -t . -v
       - name: Self-check repository
-        run: python -m labgate check-repo . --track track1
+        run: python -m labgate check-repo . --track track1 --ci
 
   package:
     runs-on: ubuntu-latest

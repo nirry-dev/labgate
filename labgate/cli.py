@@ -115,6 +115,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Skip GIT_AUTHOR_IDENT/GIT_COMMITTER_IDENT and commit log checks.",
     )
     p_repo.add_argument(
+        "--ci",
+        action="store_true",
+        help="CI mode: enforce commit-log authorship, metadata, and OPSEC without requiring local git user.name/email config.",
+    )
+    p_repo.add_argument(
         "--json", action="store_true", help="Output structured JSON report."
     )
 
@@ -169,6 +174,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 allow_example_emails=args.allow_example_emails,
                 deny_list_path=deny_path,
                 check_git=not args.no_git_check,
+                check_working_identity=not args.ci,
             )
             return _emit_result(result, as_json=args.json)
 
