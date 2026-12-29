@@ -161,10 +161,14 @@ class ScannerOpsecTests(unittest.TestCase):
             "server.key",
             "runner.token",
             "clients.json",
+            "CLIENTS.JSON",
             ".env",
+            ".ENV",
             ".env.local",
             ".DS_Store",
+            ".ds_store",
             "Thumbs.db",
+            "THUMBS.DB",
             "._artifact",
         ):
             with self.subTest(name=bad):
@@ -183,6 +187,16 @@ class ScannerOpsecTests(unittest.TestCase):
             self.assertEqual(len(findings), 1)
             self.assertEqual(findings[0].category, "forbidden_filename")
             self.assertNotIn(secret, findings[0].detail)
+
+    def test_windows_unc_and_extended_symlink_targets_flagged(self) -> None:
+        for target in (r"\\server\share\file.txt", r"\\?\C:\secret\file.txt", "//server/share/file.txt"):
+            with self.subTest(target=target):
+                with (
+                    mock.patch("labgate.scanner.os.path.islink", return_value=True),
+                    mock.patch("labgate.scanner.os.readlink", return_value=target),
+                ):
+                    findings = scan_file(Path("link.txt"))
+                self.assertEqual([f.category for f in findings], ["absolute_symlink"])
 
     def test_deny_list_masks_matched_entry(self) -> None:
         needle = _join("super", "secret", "handle", "99")

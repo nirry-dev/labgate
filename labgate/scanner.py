@@ -34,6 +34,7 @@ FORBIDDEN_EXACT_FILENAMES: Set[str] = {
     ".DS_Store",
     "Thumbs.db",
 }
+_FORBIDDEN_EXACT_FILENAMES_LOWER: Set[str] = {name.lower() for name in FORBIDDEN_EXACT_FILENAMES}
 FORBIDDEN_SUFFIXES: Tuple[str, ...] = (
     ".key",
     ".token",
@@ -247,9 +248,9 @@ def validate_track(track: str) -> str:
 
 def is_forbidden_filename(name: str) -> Optional[str]:
     """Return a reason string if ``name`` is a forbidden key/env/junk filename."""
-    if name in FORBIDDEN_EXACT_FILENAMES:
-        return f"Forbidden filename '{name}' must not be committed or published."
     low = name.lower()
+    if low in _FORBIDDEN_EXACT_FILENAMES_LOWER:
+        return f"Forbidden filename '{name}' must not be committed or published."
     if low.startswith(".env.") and low not in ALLOWED_ENV_EXAMPLES:
         return f"Environment file '{name}' may contain secrets and is forbidden."
     if low.startswith("._"):
@@ -609,7 +610,7 @@ def scan_file(
 
     if os.path.islink(path):
         target = os.readlink(path)
-        if target.startswith("/") or re.match(r"^[A-Za-z]:[\\/]", target):
+        if target.startswith(("/", "\\\\", "//")) or re.match(r"^[A-Za-z]:[\\/]", target):
             findings.append(
                 Finding(
                     severity="error",
